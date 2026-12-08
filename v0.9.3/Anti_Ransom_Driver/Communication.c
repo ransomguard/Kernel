@@ -458,6 +458,36 @@ static VOID ArwpUnregisterEngineLocked(VOID)
 // ---------------------------------------------------------------------------
 // 프로세스 종료 요청
 // ---------------------------------------------------------------------------
+static NTSTATUS ArwpVerifyLiveIdentity(_In_ WDFREQUEST Request, _Out_ size_t* BytesReturned)
+{
+    PARW_IDENTITY_REQUEST input, output;
+    ARW_IDENTITY_REQUEST expected;
+    PEPROCESS process = NULL;
+    LARGE_INTEGER poll = {0};
+    NTSTATUS status;
+    *BytesReturned = 0;
+    status = WdfRequestRetrieveInputBuffer(Request, sizeof(expected), (PVOID*)&input, NULL);
+    if (!NT_SUCCESS(status)) return status;
+    expected = *input; // METHOD_BUFFERED input and output alias.
+    if (!ArwpValidateHeader(expected.Magic, expected.Version)) return STATUS_REVISION_MISMATCH;
+    if (expected.TargetProcessId <= 4 || expected.Reserved || !expected.ExpectedCreateTime)
+        return STATUS_INVALID_PARAMETER;
+    status = WdfRequestRetrieveOutputBuffer(Request, sizeof(expected), (PVOID*)&output, NULL);
+    if (!NT_SUCCESS(status)) return status;
+    status = PsLookupProcessByProcessId(ULongToHandle(expected.TargetProcessId), &process);
+    if (!NT_SUCCESS(status)) return status;
+    status = STATUS_NOT_FOUND;
+    if ((ULONG64)PsGetProcessCreateTimeQuadPart(process) == expected.ExpectedCreateTime &&
+        PsGetProcessExitStatus(process) == STATUS_PENDING &&
+        KeWaitForSingleObject(process, Executive, KernelMode, FALSE, &poll) == STATUS_TIMEOUT) {
+        *output = expected;
+        *BytesReturned = sizeof(expected);
+        status = STATUS_SUCCESS;
+    }
+    ObDereferenceObject(process);
+    return status;
+}
+
 static NTSTATUS ArwpHandleTerminate(
     _In_ WDFREQUEST Request,
     _Out_ size_t* BytesReturned
@@ -654,6 +684,11 @@ VOID ArwEvtIoDeviceControl(
         status = STATUS_SUCCESS;
         break;
     }
+    case IOCTL_RG_VERIFY_LIVE_IDENTITY:
+        if (!ArwpIsCallerRegisteredEngine(Request)) { status = STATUS_ACCESS_DENIED; break; }
+        status = ArwpVerifyLiveIdentity(Request, &bytesReturned);
+        break;
+
     case IOCTL_RG_GET_INTAKE_STATUS:
     {
         PARW_INTAKE_STATUS output;

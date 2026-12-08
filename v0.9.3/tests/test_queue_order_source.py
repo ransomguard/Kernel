@@ -32,7 +32,7 @@ class QueueOrderSourceTests(unittest.TestCase):
     def test_header_layout_and_current_batch_bound(self):
         common = (ROOT / "Shared" / "Common.h").read_text(encoding="utf-8-sig")
         self.assertIn("C_ASSERT(sizeof(ARW_EVENT_HEADER) == 32);", common)
-        self.assertIn("ARW_EVENT_QUEUE_MAX_DEPTH  8192U", common)
+        self.assertIn("ARW_EVENT_QUEUE_MAX_DEPTH  32768U", common)
         self.assertIn("ARW_EVENT_BATCH_LIMIT 128U", common)
 
 

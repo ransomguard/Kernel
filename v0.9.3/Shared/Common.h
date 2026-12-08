@@ -335,6 +335,16 @@ typedef struct _ARW_POLICY_REQUEST {
     ULONG EnableSelfProtect;
 } ARW_POLICY_REQUEST, * PARW_POLICY_REQUEST;
 
+// Successful replies echo this exact tuple after a live kernel check.
+typedef struct _ARW_IDENTITY_REQUEST {
+    ULONG Magic;
+    ULONG Version;
+    ULONG TargetProcessId;
+    ULONG Reserved;
+    ULONG64 ExpectedCreateTime;
+} ARW_IDENTITY_REQUEST, *PARW_IDENTITY_REQUEST;
+C_ASSERT(sizeof(ARW_IDENTITY_REQUEST) == 24);
+
 #pragma pack(pop)
 
 // ---------------------------------------------------------------
@@ -352,6 +362,7 @@ typedef struct _ARW_POLICY_REQUEST {
     CTL_CODE(RG_DEVICE_TYPE, 0x808, METHOD_BUFFERED, FILE_READ_DATA)
 #define IOCTL_RG_GET_EVENT_BATCH \
     CTL_CODE(RG_DEVICE_TYPE, 0x809, METHOD_BUFFERED, FILE_READ_DATA)
+#define IOCTL_RG_VERIFY_LIVE_IDENTITY CTL_CODE(RG_DEVICE_TYPE, 0x80B, METHOD_BUFFERED, FILE_READ_DATA)
 #define IOCTL_RG_GET_QUEUE_STATS \
     CTL_CODE(RG_DEVICE_TYPE, 0x80A, METHOD_BUFFERED, FILE_READ_DATA)
 
